@@ -81,3 +81,14 @@ cliniq/
 ## Verification
 
 Run `npm test` with Node 18+ (no dependency install necessary). The four engine tests cover numbered MCQ extraction, separate answer keys, inline keys and explanations, unknown answers, and definition question generation. An isolated Chromium UI test with simulated localStorage covered nested folder creation, text import, practice scoring and retrying mistakes. Actual HTTP navigation and external CDN access were blocked in the authoring environment, so live PDF extraction, real browser storage persistence, PWA installation and the deployed GitHub Pages site have not been verified here.
+
+## Linked learning workspace (v3)
+
+- **Linked notes:** create subject-specific outlines, indent with two spaces, connect notes with `[[Note title]]` and inspect backlinks. Note titles must be unique.
+- **Flashcards:** use `Question >> Answer` for basic cards, `Term <<>> Definition` for forward/reverse cards, and `{{hidden text}}` for cloze cards. Saving a note can add new cards; existing cards are retained and can be edited separately.
+- **PDF study:** open a material and choose **Read & annotate** to view extracted pages and save source-linked notes. **Create flashcards** converts keyed MCQs and recognized definition lines to cards, retaining page numbers when available.
+- **Spaced repetition:** Again (10 minutes), Hard, Good and Easy use a lightweight interval/ease scheduler. Due reviews save new review dates. Practice all does not alter schedules.
+- **Exam planner:** set a date and subject to estimate a first-pass daily flashcard target. This is not an FSRS or adaptive exam scheduling implementation.
+- **Backups:** the existing JSON export includes notes, cards, schedules and exam plans; older exports still import. Deleting folders relocates new study items to the root to avoid loss, while the original folder deletion behavior for MCQ materials is unchanged.
+
+The site is a local-first GitHub Pages project. It does not implement cloud sync, AI chat, generative AI tutoring, visual PDF markup, or image occlusion. Rule-based content must be reviewed before use in medical studies.
