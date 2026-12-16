@@ -1,4 +1,6 @@
-import {parseCards,rateCard,sourceCards} from './study-engine.js';
+import {parseCards,sourceCards} from './study-engine.js';
+import {adaptiveReview as rateCard,prioritizeCards} from './advanced-engine.js';
+import {occlusionMarkup} from './advanced.js';
 export function createStudy(api){
  const {getState,save,go,render,modal,close,btn,esc,field,select,folderOpts,path,descendants,toast,uid,buildQuestions,shuffle}=api;
  let activeNote=null,scope=null,session=null;
@@ -7,7 +9,7 @@ export function createStudy(api){
  const dateLabel=t=>new Date(t).toLocaleDateString(), now=()=>Date.now();
  const localDate=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
  const folderName=id=>path(id).map(f=>f.name).join(" / ")||"Workspace";
- const due=()=>cards().filter(c=>c.due<=now());
+ const due=()=>cards().filter(c=>!c.suspended&&c.due<=now());
  const stats=()=>({notes:notes().length,cards:cards().length,due:due().length});
  const cardButton=(action,label,id="",cls="secondary")=>btn("study-"+action,label,id,cls);
  const empty=(title,desc)=>`<div class="empty"><h3>${title}</h3><p>${desc}</p></div>`;
@@ -62,21 +64,21 @@ export function createStudy(api){
  }
  function cardsView(){
   const d=due(),list=cards().slice().sort((a,b)=>a.due-b.due);
-  return `<div class="eyebrow">Active recall</div><h1>Flashcards</h1><p class="muted">Recall first, reveal the answer, then rate how well you remembered.</p><div class="stats study-stats">${[["Due now",d.length],["Total cards",list.length],["Reviewed",list.filter(c=>c.reviews).length],["New",list.filter(c=>!c.reviews).length]].map(([k,v])=>`<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join("")}</div><div class="actions study-actions">${cardButton("due","Review due cards","","primary")}${cardButton("all-cards","Practice all")}${cardButton("new-card","＋ New card")}</div><div class="field"><label for="study-card-search">Find cards</label><input id="study-card-search" placeholder="Search flashcards"></div><section class="panel" id="study-card-list">${cardRows(list)}</section>`;
+  return `<div class="eyebrow">Active recall</div><h1>Flashcards</h1><p class="muted">Recall first, reveal the answer, then rate how well you remembered.</p><div class="stats study-stats">${[["Due now",d.length],["Total cards",list.length],["Reviewed",list.filter(c=>c.reviews).length],["New",list.filter(c=>!c.reviews).length]].map(([k,v])=>`<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join("")}</div><div class="actions study-actions">${cardButton("due","Review due cards","","primary")}${cardButton("all-cards","Practice all")}${cardButton("weak","Review weak cards")}${cardButton("new-card","＋ New card")}${btn("nav","Image occlusion","images")}${btn("adv-settings","Review settings")}</div><div class="field"><label for="study-card-search">Find cards</label><input id="study-card-search" placeholder="Search flashcards"></div><section class="panel" id="study-card-list">${cardRows(list)}</section>`;
  }
  function cardRows(list){
-  return list.length?list.map(c=>`<div class="question"><div class="row"><small>${esc(c.kind)}${c.page?" · p."+esc(c.page):""} · ${esc(folderName(c.folder))} · ${c.due<=now()?"Due now":"Due "+dateLabel(c.due)}</small><div class="actions">${cardButton("edit-card","Edit",c.id)}${cardButton("delete-card","Delete",c.id,"danger")}</div></div><h3>${esc(c.front)}</h3><p class="muted">${esc(c.back)}</p></div>`).join(""):empty("No flashcards","Create a card, use note syntax, or convert a question bank.");
+  return list.length?list.map(c=>`<div class="question"><div class="row"><small>${esc(c.kind)}${c.page?" · p."+esc(c.page):""} · ${esc(folderName(c.folder))} · ${c.suspended?"Suspended":c.due<=now()?"Due now":"Due "+dateLabel(c.due)}</small><div class="actions">${cardButton("edit-card","Edit",c.id)}${cardButton("suspend",c.suspended?"Resume":"Suspend",c.id)}${cardButton("delete-card","Delete",c.id,"danger")}</div></div><h3>${esc(c.front)}</h3><p class="muted">${esc(c.back)}</p>${c.kind==="Image occlusion"?occlusionMarkup(c,S(),true):""}<small>${c.reviews||0} reviews · ${c.lapses||0} lapses</small></div>`).join(""):empty("No flashcards","Create a card, use note syntax, or convert a question bank.");
  }
  function startReview(list,title,scheduled=true){
-  if(!list.length){toast("No cards available for this review.");return}
-  session={ids:shuffle(list.map(c=>c.id)),index:0,reveal:false,done:0,title,scheduled};go("review");
+  list=list.filter(c=>!c.suspended);if(!list.length){toast("No cards available for this review.");return}
+  session={ids:(scheduled?list.slice(0,S().advanced.limit):shuffle(list).slice(0,S().advanced.limit)).map(c=>c.id),index:0,reveal:false,done:0,title,scheduled};go("review");
  }
  function reviewView(){
   if(!session)return cardsView();
   let c=cfind(session.ids[session.index]);
   while(!c&&session.index<session.ids.length){session.index++;c=cfind(session.ids[session.index])}
   if(!c)return `<section class="panel recall-card"><div class="eyebrow">Review complete</div><h1>${session.done} cards reviewed</h1><p class="muted">${session.scheduled?"Review dates have been saved.":"Practice session finished without changing review dates."}</p>${cardButton("cards","Back to flashcards","","primary")}</section>`;
-  return `<div class="quiz"><div class="row"><div><div class="eyebrow">${session.scheduled?"Spaced repetition":"Free practice"}</div><h2>${esc(session.title)}</h2></div><strong>${session.index+1} / ${session.ids.length}</strong></div><div class="progress"><i style="width:${session.index/session.ids.length*100}%"></i></div><section class="panel recall-card"><span class="tag">${esc(c.kind)}</span><h1>${esc(c.front)}</h1>${session.reveal?`<div class="recall-answer">${esc(c.back)}</div><p class="muted">How well did you remember?</p><div class="rating-grid">${["again","hard","good","easy"].map(r=>cardButton("rate",r[0].toUpperCase()+r.slice(1)+(session.scheduled?" · "+(r==="again"?"10m":rateCard(c,r).interval+"d"):""),r,r==="good"?"primary":"secondary")).join("")}</div>`:cardButton("reveal","Show answer","","primary")}</section><p class="muted">Subject: ${esc(folderName(c.folder))}</p></div>`;
+  return `<div class="quiz"><div class="row"><div><div class="eyebrow">${session.scheduled?"Spaced repetition":"Free practice"}</div><h2>${esc(session.title)}</h2></div><strong>${session.index+1} / ${session.ids.length}</strong></div><div class="progress"><i style="width:${session.index/session.ids.length*100}%"></i></div><section class="panel recall-card"><span class="tag">${esc(c.kind)}</span><h1>${esc(c.front)}</h1>${c.kind==="Image occlusion"?occlusionMarkup(c,S(),session.reveal):""}${session.reveal?`<div class="recall-answer">${esc(c.back)}</div><p class="muted">How well did you remember?</p><div class="rating-grid">${["again","hard","good","easy"].map(r=>cardButton("rate",r[0].toUpperCase()+r.slice(1)+(session.scheduled?" · "+(r==="again"?"10m":rateCard(c,r).interval+"d"):""),r,r==="good"?"primary":"secondary")).join("")}</div>`:cardButton("reveal","Show answer","","primary")}</section><p class="muted">Subject: ${esc(folderName(c.folder))} · Space: reveal · 1–4: rate</p></div>`;
  }
  function examModal(e=null){
   modal(e?"Edit exam":"Plan an exam",field("title","Exam title",e?.title||"")+field("date","Exam date",e?.date||localDate(),"date")+select("folder","Subject (includes subfolders)",folderOpts(e?.folder)),data=>{
@@ -116,16 +118,19 @@ export function createStudy(api){
    case "cards":go("cards");break;
    case "new-card":cardModal();break;
    case "edit-card":{let c=cfind(id);if(c)cardModal(c);break}
-   case "delete-card":if(confirm("Delete this flashcard?")){S().cards=cards().filter(c=>c.id!==id);save();render()}break;
+   case "delete-card":if(confirm("Delete this flashcard?")){S().cards=cards().filter(c=>c.id!==id);S().advanced.images=S().advanced.images.filter(i=>cards().some(c=>c.imageId===i.id));save();render()}break;
+   case "suspend":{const c=cfind(id);if(c){c.suspended=!c.suspended;save();render()}break}
    case "deck-cards":{let d=S().decks.find(x=>x.id===id);if(d){let n=addCards([...d.questions.filter(q=>q.correct>=0).map(q=>({front:q.prompt,back:q.options[q.correct],kind:"MCQ recall",page:q.page})),...sourceCards(d.pages)],{deck:d.id,folder:d.folder});save();render();toast(n+" new flashcards created")}break}
    case "read-source":{let d=S().decks.find(x=>x.id===id);if(d)sourceModal(d);break}
    case "source-prev":sourceSession?.prev();break;
    case "source-next":sourceSession?.next();break;
-   case "due":startReview(due(),"Due flashcards");break;
+   case "due":startReview(prioritizeCards(cards(),now(),S().advanced.limit,"due"),"Due flashcards");break;
+   case "weak":startReview(prioritizeCards(cards(),now(),S().advanced.limit,"weak"),"Weak flashcards",false);break;
+   case "image-review":startReview(cards().filter(c=>c.kind==="Image occlusion"),"Image flashcards",false);break;
    case "all-cards":startReview(cards(),"All flashcards",false);break;
    case "note-review":startReview(cards().filter(c=>c.note===id),"Note flashcards");break;
    case "reveal":if(session){session.reveal=true;render()}break;
-   case "rate":if(session?.reveal&&["again","hard","good","easy"].includes(id)){const c=cfind(session.ids[session.index]);if(c&&session.scheduled)Object.assign(c,rateCard(c,id));session.index++;session.done++;session.reveal=false;save();render()}break;
+   case "rate":if(session?.reveal&&["again","hard","good","easy"].includes(id)){const c=cfind(session.ids[session.index]);if(c&&session.scheduled){Object.assign(c,rateCard(c,id));S().advanced.reviewLog.push({card:c.id,time:now(),rating:id});S().advanced.reviewLog=S().advanced.reviewLog.slice(-5000)}session.index++;session.done++;session.reveal=false;save();render()}break;
    case "new-exam":examModal();break;
    case "edit-exam":{let e=exams().find(x=>x.id===id);if(e)examModal(e);break}
    case "delete-exam":if(confirm("Delete exam plan?")){S().exams=exams().filter(e=>e.id!==id);save();render()}break;
@@ -133,10 +138,11 @@ export function createStudy(api){
   }
   return true;
  }
+ function key(e){if(!session||e.altKey||e.ctrlKey||e.metaKey||e.repeat||["INPUT","TEXTAREA","SELECT","BUTTON"].includes(e.target?.tagName)||document.querySelector("dialog[open]"))return;if(e.code==="Space"&&!session.reveal&&session.index<session.ids.length){e.preventDefault();handle("study-reveal","")}else if(session.reveal&&["1","2","3","4"].includes(e.key)){e.preventDefault();handle("study-rate",["again","hard","good","easy"][Number(e.key)-1])}}
  function input(e){
   const term=e.target.value?.toLowerCase()||"";
   if(e.target.id==="study-search"){const set=scope?descendants(scope):null;const list=notes().filter(n=>(!set||set.has(n.folder))&&(n.title+" "+n.body).toLowerCase().includes(term));document.querySelector("#study-note-list").innerHTML=list.length?list.map(noteCard).join(""):empty("No matching notes","Try another search.")}
   if(e.target.id==="study-card-search")document.querySelector("#study-card-list").innerHTML=cardRows(cards().filter(c=>(c.front+" "+c.back).toLowerCase().includes(term)));
  }
- return {views:{notes:notesView,note:noteView,cards:cardsView,review:reviewView,exams:examView},handle,input,stats,reset(){scope=null;activeNote=null;session=null}};
+ return {views:{notes:notesView,note:noteView,cards:cardsView,review:reviewView,exams:examView},handle,input,key,stats,reset(){scope=null;activeNote=null;session=null}};
 }
