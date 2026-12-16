@@ -18,7 +18,8 @@ export function normalizeAdvanced(s,strict=false){
  const reviewLog=array(input.reviewLog,x=>x&&typeof x.card==="string"&&Number.isFinite(x.time)&&["again","hard","good","easy"].includes(x.rating),"review log").slice(-5000);
  const focusLog=array(input.focusLog,x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.minutes)&&x.minutes>=1&&x.minutes<=180,"focus log").slice(-1000);
  const goal=Number(input.goal),limit=Number(input.limit);
- return {advanced:{reviewLog,focusLog,goal:Number.isInteger(goal)&&goal>=1&&goal<=500?goal:30,limit:Number.isInteger(limit)&&limit>=1&&limit<=200?limit:50}};
+ const images=array(input.images,x=>x&&typeof x.id==='string'&&safeImage(x.data),'image library');
+ return {advanced:{reviewLog,focusLog,images,goal:Number.isInteger(goal)&&goal>=1&&goal<=500?goal:30,limit:Number.isInteger(limit)&&limit>=1&&limit<=200?limit:50}};
 }
 
 export function safeImage(value){return typeof value==="string"&&value.length<=1000000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)}
