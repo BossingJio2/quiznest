@@ -37,3 +37,17 @@ export function normalizeStudy(s,strict=false){
 }
 
 export function studyScope(card,folder,folderSet){return !folder||folderSet.has(card.folder)}
+
+export function sourceCards(pages,limit=100){
+ const results=[],seen=new Set();
+ for(const p of pages||[]){
+  for(const raw of String(p.text||"").split(/\r?\n+|(?<=[.!?])\s+(?=[A-Z])/)){
+   const line=raw.trim().replace(/^[-•*]\s+/,"");
+   const match=line.match(/^([A-Za-z][\w ()/,'’\-]{1,65}?)\s*(?::|\s[–—-]\s|\s(?:is defined as|refers to|means|is a|is an|is the|are the)\s)\s*(.{12,})$/i);
+   if(!match||match[1].split(/\s+/).length>10||match[2].split(/\s+/).length<3||line.length>420)continue;
+   const front=match[1].trim(),back=match[2].trim(),key=front.toLowerCase()+"\0"+back.toLowerCase();if(seen.has(key))continue;seen.add(key);
+   results.push({front,back,kind:"Source definition",page:p.page});if(results.length>=limit)return results;
+  }
+ }
+ return results;
+}
