@@ -6,20 +6,20 @@ export async function openPDF(file){const m=await loadPDF();return m.getDocument
 function loadOCR(){if(!ocrPromise)ocrPromise=new Promise((resolve,reject)=>{if(globalThis.Tesseract){resolve(globalThis.Tesseract);return}const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';script.onload=()=>globalThis.Tesseract?resolve(globalThis.Tesseract):reject(Error('OCR library unavailable'));script.onerror=()=>reject(Error('Could not load OCR library'));document.head.append(script)}).catch(e=>{ocrPromise=null;throw e});return ocrPromise}
 export function needsOCR(text){return (String(text).match(/[\p{L}\p{N}]/gu)||[]).length<30}
 export async function extractPDF(file,onProgress=()=>{},mode='auto',language='eng'){
- const pdf=await openPDF(file);let worker=null,pages=[];
+ const pdf=await openPDF(file);let worker=null,pages=[],currentPage=0;
  try{for(let n=1;n<=pdf.numPages;n++){
-  onProgress('Extracting page '+n+' of '+pdf.numPages+'…');const page=await pdf.getPage(n),content=await page.getTextContent();let text='',lastY=null;
+  currentPage=n;onProgress('Extracting page '+n+' of '+pdf.numPages+'…');const page=await pdf.getPage(n),content=await page.getTextContent();let text='',lastY=null;
   for(const item of content.items){if(typeof item.str!=='string')continue;const y=item.transform?.[5];if(lastY!==null&&Math.abs(y-lastY)>3&&!text.endsWith('\n'))text+='\n';text+=item.str+(item.hasEOL?'\n':' ');lastY=y}
   let method='text',confidence=null;
   if(mode==='force'||(mode==='auto'&&needsOCR(text))){
    onProgress('OCR page '+n+' of '+pdf.numPages+'…');
-   if(!worker){const t=await loadOCR();worker=await t.createWorker(language,1,{logger:m=>{if(m.status==='recognizing text')onProgress('OCR page '+n+' of '+pdf.numPages+' · '+Math.round(m.progress*100)+'%')}})}
+   if(!worker){const t=await loadOCR();worker=await t.createWorker(language,1,{logger:m=>{if(m.status==='recognizing text')onProgress('OCR page '+currentPage+' of '+pdf.numPages+' · '+Math.round(m.progress*100)+'%')}})}
    const natural=page.getViewport({scale:1}),viewport=page.getViewport({scale:Math.min(2.5,2400/Math.max(natural.width,natural.height))}),canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
    const result=await worker.recognize(canvas);text=result.data.text;confidence=result.data.confidence;method='ocr';canvas.width=canvas.height=0;
   }
   pages.push({page:n,text:text.trim(),method,confidence});page.cleanup();
- }return pages}finally{if(worker)await worker.terminate();await pdf.destroy()}
+ }return pages}finally{try{if(worker)await worker.terminate()}finally{await pdf.destroy()}}
 }
 export async function fingerprint(file){const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')}
 function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('cliniq-pdf-library',1);r.onupgradeneeded=()=>r.result.createObjectStore('pdfs');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
