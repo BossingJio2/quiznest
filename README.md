@@ -1,13 +1,13 @@
-# QuizNest — PDF-to-MCQ study workspace
+# ClinIQ — Medical & Nursing Learning Platform
 
-A static, local-first study website for GitHub Pages. No account, server, API key, or npm build is required. Made for personal study and self-assessment, not secure proctored exams.
+A static, local-first study website for GitHub Pages. No account, server, API key, or npm build is required. Made for nursing, medical and allied health personal study and self-assessment, not secure proctored exams. Review generated content against your course references; this is not clinical decision support.
 
 ## Publish on GitHub Pages
 
-1. Extract `QuizNest-GitHub.zip`. Create a repository named `quiznest` (public is simplest).
+1. Extract `ClinIQ-GitHub.zip`. Create a repository named `quiznest` (existing repository) (public is simplest).
 2. Upload the **contents** of the extracted project to the repository root, including `index.html`, `app.js`, `engine.js`, `style.css`, the manifest, icons and service worker. Keep the `test` directory and `.nojekyll` if possible. Do not upload just the ZIP.
 3. Commit to `main`. In the repository, go to **Settings → Pages → Build and deployment**. Choose **Deploy from a branch**, select `main` and `/ (root)`, and save.
-4. When GitHub Pages reports the deployment is complete, open `https://YOUR-USERNAME.github.io/quiznest/` (replace YOUR-USERNAME and the repository name if different).
+4. When GitHub Pages reports the deployment is complete, open `https://bossingjio2.github.io/quiznest/` (replace YOUR-USERNAME and the repository name if different).
 
 All internal links and application assets use relative paths, so the app works under a repository subpath. No secret keys are needed. To use locally, run `python -m http.server 8000` from this directory and open `http://localhost:8000/`. Opening the HTML directly as a file may prevent JavaScript modules from loading.
 
@@ -62,7 +62,7 @@ Diffusion: The movement of particles from higher to lower concentration.
 ## Project structure
 
 ```text
-quiznest/
+cliniq/
   index.html             Application shell
   style.css              Responsive styling and dark mode
   app.js                 UI, PDF loading, data management and quiz workflow
