@@ -28,7 +28,7 @@ export function createCloud(api){
  async function pull(){
   const data=await remote();if(!data){revision=0;update('No cloud snapshot exists yet. You can upload this device.');return}
   if(!confirm('Replace local study data with cloud revision '+data.revision+'? Export a local backup first if needed.'))return;
-  const next=validateBackup(data.payload);replaceState(next);revision=data.revision;message='Downloaded cloud revision '+revision+'. Original PDFs can be reattached.';render();
+  const next=validateBackup(data.payload);replaceState(next);revision=data.revision;message='Downloaded cloud revision '+revision+'. Original PDFs can be reattached.';go('cloud');
  }
  async function push(){
   const current=await remote(),remoteRev=current?.revision??0;
