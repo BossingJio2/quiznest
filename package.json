@@ -1,1 +1,9 @@
-{"name":"quiznest","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node --test test/engine.test.js"}}
+{
+  "name": "cliniq",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/engine.test.js"
+  }
+}
