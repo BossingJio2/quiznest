@@ -1,4 +1,4 @@
-import {parseCards,rateCard} from './study-engine.js';
+import {parseCards,rateCard,sourceCards} from './study-engine.js';
 export function createStudy(api){
  const {getState,save,go,render,modal,close,btn,esc,field,select,folderOpts,path,descendants,toast,uid,buildQuestions,shuffle}=api;
  let activeNote=null,scope=null,session=null;
@@ -36,7 +36,7 @@ export function createStudy(api){
   for(const c of list){
    if(!c.front.trim()||!c.back.trim())continue;
    if(cards().some(x=>x.front===c.front&&x.back===c.back&&x.note===(meta.note||null)&&x.deck===(meta.deck||null)))continue;
-   cards().push({id:uid(),front:c.front,back:c.back,kind:c.kind||"Basic",folder:meta.folder||null,note:meta.note||null,deck:meta.deck||null,due:now(),interval:0,ease:2.5,reviews:0});count++;
+   cards().push({id:uid(),front:c.front,back:c.back,kind:c.kind||"Basic",page:Number.isInteger(c.page)?c.page:null,folder:meta.folder||null,note:meta.note||null,deck:meta.deck||null,due:now(),interval:0,ease:2.5,reviews:0});count++;
   }
   return count;
  }
@@ -46,8 +46,9 @@ export function createStudy(api){
    const title=String(data.get("title")).trim(),body=String(data.get("body")),folder=data.get("folder")||null;
    if(!title)throw Error("Enter a note title.");
    if(notes().some(x=>x.id!==n?.id&&x.title.toLowerCase()===title.toLowerCase()))throw Error("Use a unique note title.");
-   let saved=n||{id:uid(),source:value.source,created:now()};Object.assign(saved,{title,body,folder,updated:now()});if(!n)notes().push(saved);
+   const previousTitle=n?.title||title;let saved=n||{id:uid(),source:value.source,created:now()};Object.assign(saved,{title,body,folder,updated:now()});if(!n)notes().push(saved);
    for(const c of cards())if(c.note===saved.id)c.folder=folder;
+   if(n&&previousTitle.toLowerCase()!==title.toLowerCase())for(const other of notes())other.body=other.body.replace(/\[\[([^\]]+)\]\]/g,(full,link)=>link.trim().toLowerCase()===previousTitle.toLowerCase()?"[["+title+"]]":full);
    const count=data.has("makecards")?addCards(parseCards(body),{note:saved.id,folder}):0;save();close();activeNote=saved.id;go("note");toast(count?`Note saved · ${count} new cards`:"Note saved");
   });
  }
@@ -64,7 +65,7 @@ export function createStudy(api){
   return `<div class="eyebrow">Active recall</div><h1>Flashcards</h1><p class="muted">Recall first, reveal the answer, then rate how well you remembered.</p><div class="stats study-stats">${[["Due now",d.length],["Total cards",list.length],["Reviewed",list.filter(c=>c.reviews).length],["New",list.filter(c=>!c.reviews).length]].map(([k,v])=>`<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join("")}</div><div class="actions study-actions">${cardButton("due","Review due cards","","primary")}${cardButton("all-cards","Practice all")}${cardButton("new-card","＋ New card")}</div><div class="field"><label for="study-card-search">Find cards</label><input id="study-card-search" placeholder="Search flashcards"></div><section class="panel" id="study-card-list">${cardRows(list)}</section>`;
  }
  function cardRows(list){
-  return list.length?list.map(c=>`<div class="question"><div class="row"><small>${esc(c.kind)} · ${esc(folderName(c.folder))} · ${c.due<=now()?"Due now":"Due "+dateLabel(c.due)}</small><div class="actions">${cardButton("edit-card","Edit",c.id)}${cardButton("delete-card","Delete",c.id,"danger")}</div></div><h3>${esc(c.front)}</h3><p class="muted">${esc(c.back)}</p></div>`).join(""):empty("No flashcards","Create a card, use note syntax, or convert a question bank.");
+  return list.length?list.map(c=>`<div class="question"><div class="row"><small>${esc(c.kind)}${c.page?" · p."+esc(c.page):""} · ${esc(folderName(c.folder))} · ${c.due<=now()?"Due now":"Due "+dateLabel(c.due)}</small><div class="actions">${cardButton("edit-card","Edit",c.id)}${cardButton("delete-card","Delete",c.id,"danger")}</div></div><h3>${esc(c.front)}</h3><p class="muted">${esc(c.back)}</p></div>`).join(""):empty("No flashcards","Create a card, use note syntax, or convert a question bank.");
  }
  function startReview(list,title,scheduled=true){
   if(!list.length){toast("No cards available for this review.");return}
@@ -110,13 +111,13 @@ export function createStudy(api){
    case "open-note":activeNote=id;go("note");break;
    case "edit-note":{const n=nfind(id);if(n)noteModal(n);break}
    case "sync-note":{const n=nfind(id);if(n){let count=addCards(parseCards(n.body),{note:n.id,folder:n.folder});save();render();toast(count+" new flashcards created")}break}
-   case "note-quiz":{const n=nfind(id);if(n){const pages=[{page:1,text:n.body}],questions=buildQuestions(pages,"auto",50);if(!questions.length){toast("No MCQs generated. Try definition-based notes or explicit questions.");break}const d={id:uid(),title:n.title+" · Quiz",folder:n.folder,type:"NOTE",created:new Date().toISOString(),pages,questions};S().decks.push(d);save();go("deck",d.id);toast("Quiz created; review answers before studying.")}break}
+   case "note-quiz":{const n=nfind(id);if(n){const facts=parseCards(n.body).filter(c=>c.kind==="Basic");const pages=[{page:1,text:n.body+"\n"+facts.map(c=>c.front+": "+c.back).join("\n")}],questions=buildQuestions(pages,"auto",50);if(!questions.length){toast("No MCQs generated. Try definition-based notes or explicit questions.");break}const d={id:uid(),title:n.title+" · Quiz",folder:n.folder,type:"NOTE",created:new Date().toISOString(),pages,questions};S().decks.push(d);save();go("deck",d.id);toast("Quiz created; review answers before studying.")}break}
    case "delete-note":if(confirm("Delete this note? Existing flashcards will be kept.")){S().notes=notes().filter(n=>n.id!==id);for(const c of cards())if(c.note===id)c.note=null;save();go("notes")}break;
    case "cards":go("cards");break;
    case "new-card":cardModal();break;
    case "edit-card":{let c=cfind(id);if(c)cardModal(c);break}
    case "delete-card":if(confirm("Delete this flashcard?")){S().cards=cards().filter(c=>c.id!==id);save();render()}break;
-   case "deck-cards":{let d=S().decks.find(x=>x.id===id);if(d){let n=addCards(d.questions.filter(q=>q.correct>=0).map(q=>({front:q.prompt,back:q.options[q.correct],kind:"MCQ recall"})),{deck:d.id,folder:d.folder});save();render();toast(n+" new flashcards created")}break}
+   case "deck-cards":{let d=S().decks.find(x=>x.id===id);if(d){let n=addCards([...d.questions.filter(q=>q.correct>=0).map(q=>({front:q.prompt,back:q.options[q.correct],kind:"MCQ recall",page:q.page})),...sourceCards(d.pages)],{deck:d.id,folder:d.folder});save();render();toast(n+" new flashcards created")}break}
    case "read-source":{let d=S().decks.find(x=>x.id===id);if(d)sourceModal(d);break}
    case "source-prev":sourceSession?.prev();break;
    case "source-next":sourceSession?.next();break;
