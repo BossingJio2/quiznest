@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseMCQ,buildQuestions} from '../engine.js';
+test('extract numbered questions and separate key',()=>{let q=parseMCQ([{page:1,text:'1. What is 2+2?\nA. 3\nB. 4\nC. 5\nD. 6\n2. What is water?\nA. Liquid\nB. Solid\nAnswer key\n1. B\n2. A'}]);assert.equal(q.length,2);assert.equal(q[0].correct,1);assert.equal(q[1].correct,0)});
+test('unknown key is not invented',()=>{let q=parseMCQ([{page:1,text:'1. A question?\nA. Yes\nB. No'}]);assert.equal(q[0].correct,-1)});
+test('inline key and explanation',()=>{let q=parseMCQ([{page:1,text:'Q1. A question?\nA. Yes\nB. No\nAnswer: A\nExplanation: example'}]);assert.equal(q[0].correct,0);assert.equal(q[0].explanation,'example')});
+test('source-derived definition questions',()=>{let q=buildQuestions([{page:2,text:'Osmosis: movement of water through a membrane.\nDiffusion: movement of particles down a gradient.\nRespiration: process of releasing energy from nutrients.\nPhotosynthesis: conversion of light energy into chemical energy.'}],'generate');assert.equal(q.length,4);assert.ok(q.every(x=>x.options.length===4&&x.correct>=0&&x.page===2&&x.source))});
