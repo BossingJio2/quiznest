@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {adaptiveReview,normalizeAdvanced,safeImage,validMask,makeMask,studyMetrics,prioritizeCards} from '../advanced-engine.js';
+test('adaptive review handles lapses and overdue intervals',()=>{const day=86400000;assert.equal(adaptiveReview({interval:0,ease:2.5,lapses:2},'again',0).due,600000);assert.equal(adaptiveReview({interval:0,ease:2.5,lapses:2},'again',0).lapses,3);assert.equal(adaptiveReview({interval:0,ease:2.5},'good',0).interval,1);assert.ok(adaptiveReview({interval:5,ease:2.5,lastReview:day},'good',11*day).interval>13)});
+test('mask geometry and image validation',()=>{assert.ok(validMask(makeMask({x:.8,y:.7},{x:.2,y:.3})));assert.ok(!validMask({x:0,y:0,w:2,h:1}));assert.ok(!safeImage('data:image/svg+xml;base64,AAAA'));assert.ok(safeImage('data:image/png;base64,AAAA'))});
+test('due queue skips suspended cards',()=>assert.equal(prioritizeCards([{due:1,suspended:true},{due:2},{due:9}],3,5).length,1));
+test('advanced settings migrate older backups',()=>{assert.equal(normalizeAdvanced({}).advanced.goal,30);assert.deepEqual(normalizeAdvanced({}).advanced.images,[]);assert.throws(()=>normalizeAdvanced({advanced:{images:[{id:'i',data:'javascript:bad'}]}},true))});
+test('daily metrics reflect recorded activity',()=>{const now=Date.now(),state={cards:[],history:[],folders:[],...normalizeAdvanced({})};state.advanced.reviewLog.push({card:'a',rating:'good',time:now});state.advanced.focusLog.push({time:now,minutes:25});const m=studyMetrics(state,now);assert.equal(m.reviewed,1);assert.equal(m.recall,100);assert.equal(m.rows.at(-1).focus,25)});
