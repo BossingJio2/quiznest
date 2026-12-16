@@ -92,3 +92,16 @@ Run `npm test` with Node 18+ (no dependency install necessary). The four engine 
 - **Backups:** the existing JSON export includes notes, cards, schedules and exam plans; older exports still import. Deleting folders relocates new study items to the root to avoid loss, while the original folder deletion behavior for MCQ materials is unchanged.
 
 The site is a local-first GitHub Pages project. It does not implement cloud sync, AI chat, generative AI tutoring, visual PDF markup, or image occlusion. Rule-based content must be reviewed before use in medical studies.
+
+
+## Advanced study workspace (v4)
+
+- **Image occlusion:** upload a JPG, PNG or WebP anatomy diagram, drag rectangles over labels, enter their answers, and save one card per rectangle. Images are resized and compressed locally, stored once per diagram, and included in JSON backups. Browser storage limits apply. Do not import patient-identifying information.
+- **Adaptive review:** due queues prioritize earlier due cards, ignore suspended cards, and respect the configured session limit. Review ratings update ease, lapses, and intervals using elapsed time. This is a custom heuristic, not FSRS. Weak-card and image practice do not change schedules.
+- **Analytics:** 14-day scheduled review activity, daily review goals, self-rated recall, streaks, focus time and subject breakdowns. Historical review events before v4 are not reconstructed.
+- **Focus timer:** start a 1–180 minute session, continue navigating the app, and record completed sessions. The tab must remain open; refreshing loses an active timer.
+- **MCQ tools:** flag questions and record Low, Medium or High confidence. Results include confidence breakdowns and high-confidence errors.
+- **Keyboard shortcuts:** in flashcard review, Space reveals the answer; 1–4 select Again, Hard, Good or Easy.
+- **Backup compatibility:** advanced settings, logs and diagrams are part of the existing JSON backup. Older backups load with default settings. Data remains local to the browser.
+
+The app does not provide AI-generated clinical advice, an AI tutor, OCR for scanned PDFs, cloud sync or a full rich-text PDF editor. Verify medical learning content against authoritative course materials.
