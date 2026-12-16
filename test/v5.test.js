@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {needsOCR,validAnnotation} from '../pdf-tools.js';
+import {scheduleCard,intervalLabel} from '../fsrs.js';
+import {normalizeAdvanced} from '../advanced-engine.js';
+import {validateCloudConfig} from '../cloud.js';
+test('OCR detects sparse text',()=>{assert.ok(needsOCR('   '));assert.ok(!needsOCR('This page contains more than thirty readable letters for text extraction.'))});
+test('visual annotation geometry is bounded',()=>{assert.ok(validAnnotation({id:'a',page:1,x:.1,y:.1,w:.2,h:.2,label:'note'}));assert.ok(!validAnnotation({id:'a',page:1,x:.9,y:0,w:.2,h:.2,label:'bad'}))});
+test('offline scheduler labels fallback and preserves valid due time',()=>{const c=scheduleCard({interval:0,ease:2.5},'again',0);assert.equal(c.scheduler,'adaptive fallback');assert.equal(intervalLabel(c,0),'10m')});
+test('retention setting defaults and migrates',()=>{assert.equal(normalizeAdvanced({}).advanced.retention,.9);assert.equal(normalizeAdvanced({advanced:{retention:.95}}).advanced.retention,.95)});
+test('cloud config accepts publishable keys, rejects secret keys and unrelated hosts',()=>{assert.equal(validateCloudConfig('https://example.supabase.co','sb_publishable_example').url,'https://example.supabase.co');assert.throws(()=>validateCloudConfig('https://example.supabase.co','sb_secret_example'));assert.throws(()=>validateCloudConfig('https://example.com','sb_publishable_example'))});
