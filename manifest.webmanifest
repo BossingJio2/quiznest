@@ -1,11 +1,11 @@
 {
-  "name": "QuizNest Study Workspace",
-  "short_name": "QuizNest",
+  "name": "ClinIQ — Medical & Nursing Learning",
+  "short_name": "ClinIQ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f6f9",
-  "theme_color": "#18243a",
+  "background_color": "#f5f7fa",
+  "theme_color": "#0c202b",
   "icons": [
     {
       "src": "icon-192.png",
@@ -25,5 +25,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "description": "Clinical intelligence, simplified."
 }
