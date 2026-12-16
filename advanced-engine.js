@@ -17,9 +17,9 @@ export function normalizeAdvanced(s,strict=false){
  const array=(v,valid,name)=>{if(v===undefined)return [];if(!Array.isArray(v)){if(strict)throw Error("Invalid "+name);return []}return v.filter(x=>{let ok=valid(x);if(!ok&&strict)throw Error("Invalid "+name+" entry");return ok})};
  const reviewLog=array(input.reviewLog,x=>x&&typeof x.card==="string"&&Number.isFinite(x.time)&&["again","hard","good","easy"].includes(x.rating),"review log").slice(-5000);
  const focusLog=array(input.focusLog,x=>x&&Number.isFinite(x.time)&&Number.isFinite(x.minutes)&&x.minutes>=1&&x.minutes<=180,"focus log").slice(-1000);
- const goal=Number(input.goal),limit=Number(input.limit),retention=Number(input.retention);
+ const goal=Number(input.goal),limit=Number(input.limit);
  const images=array(input.images,x=>x&&typeof x.id==='string'&&safeImage(x.data),'image library');
- return {advanced:{reviewLog,focusLog,images,retention:Number.isFinite(retention)&&retention>=.7&&retention<=.97?retention:.9,goal:Number.isInteger(goal)&&goal>=1&&goal<=500?goal:30,limit:Number.isInteger(limit)&&limit>=1&&limit<=200?limit:50}};
+ return {advanced:{reviewLog,focusLog,images,goal:Number.isInteger(goal)&&goal>=1&&goal<=500?goal:30,limit:Number.isInteger(limit)&&limit>=1&&limit<=200?limit:50}};
 }
 
 export function safeImage(value){return typeof value==="string"&&value.length<=1000000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)}

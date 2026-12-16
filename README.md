@@ -1,4 +1,4 @@
-# ClinIQ v5.0 — Medical & Nursing Learning Platform
+# ClinIQ — Medical & Nursing Learning Platform
 
 A static, local-first study website for GitHub Pages. No account, server, API key, or npm build is required. Made for nursing, medical and allied health personal study and self-assessment, not secure proctored exams. Review generated content against your course references; this is not clinical decision support.
 
@@ -105,7 +105,3 @@ The site is a local-first GitHub Pages project. It does not implement cloud sync
 - **Backup compatibility:** advanced settings, logs and diagrams are part of the existing JSON backup. Older backups load with default settings. Data remains local to the browser.
 
 The app does not provide AI-generated clinical advice, an AI tutor, OCR for scanned PDFs, cloud sync or a full rich-text PDF editor. Verify medical learning content against authoritative course materials.
-
-## Version 5 — OCR, visual PDF highlights, FSRS and online services
-
-The latest release adds browser OCR, visual region annotations, original PDF storage, FSRS-6 scheduling, optional authenticated cloud snapshot sync and an optional AI tutor. See [SETUP-V5.md](SETUP-V5.md) for detailed activation instructions, privacy and limits. Earlier version notes above are historical and do not describe the latest feature inventory.

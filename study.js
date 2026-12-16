@@ -1,11 +1,10 @@
 import {parseCards,sourceCards} from './study-engine.js';
-import {prioritizeCards} from './advanced-engine.js';
-import {scheduleCard,intervalLabel,fsrsReady,loadFSRS} from './fsrs.js';
+import {adaptiveReview as rateCard,prioritizeCards} from './advanced-engine.js';
 import {occlusionMarkup} from './advanced.js';
 export function createStudy(api){
  const {getState,save,go,render,modal,close,btn,esc,field,select,folderOpts,path,descendants,toast,uid,buildQuestions,shuffle}=api;
  let activeNote=null,scope=null,session=null;
- const S=()=>getState(),rateCard=(card,rating)=>scheduleCard(card,rating,now(),S().advanced.retention), notes=()=>S().notes, cards=()=>S().cards, exams=()=>S().exams;
+ const S=()=>getState(), notes=()=>S().notes, cards=()=>S().cards, exams=()=>S().exams;
  const nfind=id=>notes().find(n=>n.id===id), cfind=id=>cards().find(c=>c.id===id);
  const dateLabel=t=>new Date(t).toLocaleDateString(), now=()=>Date.now();
  const localDate=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -65,13 +64,13 @@ export function createStudy(api){
  }
  function cardsView(){
   const d=due(),list=cards().slice().sort((a,b)=>a.due-b.due);
-  return `<div class="eyebrow">Active recall</div><h1>Flashcards</h1><p class="muted">Recall first, reveal the answer, then rate how well you remembered. FSRS-6 is used when loaded; otherwise the previous adaptive scheduler remains available.</p><div class="stats study-stats">${[["Due now",d.length],["Total cards",list.length],["Reviewed",list.filter(c=>c.reviews).length],["New",list.filter(c=>!c.reviews).length]].map(([k,v])=>`<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join("")}</div><div class="actions study-actions">${cardButton("due","Review due cards","","primary")}${cardButton("all-cards","Practice all")}${cardButton("weak","Review weak cards")}${cardButton("new-card","＋ New card")}${btn("nav","Image occlusion","images")}${btn("adv-settings","Review settings")}</div><div class="field"><label for="study-card-search">Find cards</label><input id="study-card-search" placeholder="Search flashcards"></div><section class="panel" id="study-card-list">${cardRows(list)}</section>`;
+  return `<div class="eyebrow">Active recall</div><h1>Flashcards</h1><p class="muted">Recall first, reveal the answer, then rate how well you remembered.</p><div class="stats study-stats">${[["Due now",d.length],["Total cards",list.length],["Reviewed",list.filter(c=>c.reviews).length],["New",list.filter(c=>!c.reviews).length]].map(([k,v])=>`<div class="stat"><small>${k}</small><strong>${v}</strong></div>`).join("")}</div><div class="actions study-actions">${cardButton("due","Review due cards","","primary")}${cardButton("all-cards","Practice all")}${cardButton("weak","Review weak cards")}${cardButton("new-card","＋ New card")}${btn("nav","Image occlusion","images")}${btn("adv-settings","Review settings")}</div><div class="field"><label for="study-card-search">Find cards</label><input id="study-card-search" placeholder="Search flashcards"></div><section class="panel" id="study-card-list">${cardRows(list)}</section>`;
  }
  function cardRows(list){
   return list.length?list.map(c=>`<div class="question"><div class="row"><small>${esc(c.kind)}${c.page?" · p."+esc(c.page):""} · ${esc(folderName(c.folder))} · ${c.suspended?"Suspended":c.due<=now()?"Due now":"Due "+dateLabel(c.due)}</small><div class="actions">${cardButton("edit-card","Edit",c.id)}${cardButton("suspend",c.suspended?"Resume":"Suspend",c.id)}${cardButton("delete-card","Delete",c.id,"danger")}</div></div><h3>${esc(c.front)}</h3><p class="muted">${esc(c.back)}</p>${c.kind==="Image occlusion"?occlusionMarkup(c,S(),true):""}<small>${c.reviews||0} reviews · ${c.lapses||0} lapses</small></div>`).join(""):empty("No flashcards","Create a card, use note syntax, or convert a question bank.");
  }
  function startReview(list,title,scheduled=true){
-  if(scheduled&&!fsrsReady())loadFSRS().then(ok=>{if(ok&&document.querySelector('.recall-card'))render()});list=list.filter(c=>!c.suspended);if(!list.length){toast("No cards available for this review.");return}
+  list=list.filter(c=>!c.suspended);if(!list.length){toast("No cards available for this review.");return}
   session={ids:(scheduled?list.slice(0,S().advanced.limit):shuffle(list).slice(0,S().advanced.limit)).map(c=>c.id),index:0,reveal:false,done:0,title,scheduled};go("review");
  }
  function reviewView(){
@@ -79,7 +78,7 @@ export function createStudy(api){
   let c=cfind(session.ids[session.index]);
   while(!c&&session.index<session.ids.length){session.index++;c=cfind(session.ids[session.index])}
   if(!c)return `<section class="panel recall-card"><div class="eyebrow">Review complete</div><h1>${session.done} cards reviewed</h1><p class="muted">${session.scheduled?"Review dates have been saved.":"Practice session finished without changing review dates."}</p>${cardButton("cards","Back to flashcards","","primary")}</section>`;
-  return `<div class="quiz"><div class="row"><div><div class="eyebrow">${session.scheduled?(fsrsReady()?"FSRS-6 spaced repetition":"Adaptive offline fallback · FSRS loading/unavailable"):"Free practice"}</div><h2>${esc(session.title)}</h2></div><strong>${session.index+1} / ${session.ids.length}</strong></div><div class="progress"><i style="width:${session.index/session.ids.length*100}%"></i></div><section class="panel recall-card"><span class="tag">${esc(c.kind)}</span><h1>${esc(c.front)}</h1>${c.kind==="Image occlusion"?occlusionMarkup(c,S(),session.reveal):""}${session.reveal?`<div class="recall-answer">${esc(c.back)}</div><p class="muted">How well did you remember?</p><div class="rating-grid">${["again","hard","good","easy"].map(r=>cardButton("rate",r[0].toUpperCase()+r.slice(1)+(session.scheduled?" · "+intervalLabel(rateCard(c,r)):""),r,r==="good"?"primary":"secondary")).join("")}</div>`:cardButton("reveal","Show answer","","primary")}</section><p class="muted">Subject: ${esc(folderName(c.folder))} · Space: reveal · 1–4: rate</p></div>`;
+  return `<div class="quiz"><div class="row"><div><div class="eyebrow">${session.scheduled?"Spaced repetition":"Free practice"}</div><h2>${esc(session.title)}</h2></div><strong>${session.index+1} / ${session.ids.length}</strong></div><div class="progress"><i style="width:${session.index/session.ids.length*100}%"></i></div><section class="panel recall-card"><span class="tag">${esc(c.kind)}</span><h1>${esc(c.front)}</h1>${c.kind==="Image occlusion"?occlusionMarkup(c,S(),session.reveal):""}${session.reveal?`<div class="recall-answer">${esc(c.back)}</div><p class="muted">How well did you remember?</p><div class="rating-grid">${["again","hard","good","easy"].map(r=>cardButton("rate",r[0].toUpperCase()+r.slice(1)+(session.scheduled?" · "+(r==="again"?"10m":rateCard(c,r).interval+"d"):""),r,r==="good"?"primary":"secondary")).join("")}</div>`:cardButton("reveal","Show answer","","primary")}</section><p class="muted">Subject: ${esc(folderName(c.folder))} · Space: reveal · 1–4: rate</p></div>`;
  }
  function examModal(e=null){
   modal(e?"Edit exam":"Plan an exam",field("title","Exam title",e?.title||"")+field("date","Exam date",e?.date||localDate(),"date")+select("folder","Subject (includes subfolders)",folderOpts(e?.folder)),data=>{
